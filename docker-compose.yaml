@@ -1,0 +1,25 @@
+services:
+  backend:
+    build:
+      context: ./
+      dockerfile: ./docker/php/Dockerfile
+      args:
+        - "USER=${APP_USER}"
+        - "UID=${APP_UID}"
+        - "GID=${APP_GID}"
+    image: 29-widgets-wise
+    container_name: 29-widgets-wise
+    hostname: 29-widgets-wise
+    working_dir: /var/www
+    restart: unless-stopped
+    environment:
+      - PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      - DEBIAN_FRONTEND=noninteractive
+    volumes:
+      - .:/var/www
+      - ./docker/php/php.ini:/usr/local/etc/php/php.ini
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - ${APP_PORT}:8000
+      - ${VITE_PORT}:${VITE_PORT}

@@ -1,0 +1,67 @@
+FROM php:8.3-cli
+
+#==========================================
+# Cheycron Dockerfile for Laravel Apps
+# Support at cheycron[at]gmail(dot)com
+#==========================================
+
+ENV PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+ENV DEBIAN_FRONTEND="noninteractive"
+
+# Arguments defined in docker-compose.yml
+ARG USER=www-data
+ARG UID=33
+ARG GID=33
+
+# Install system dependencies
+USER root
+RUN apt-get update -q \
+    && apt-get install -qq -y \
+    curl \
+    git \
+    zip unzip \
+    libpng-dev \
+    libonig-dev \
+    libxml2-dev \
+    procps
+
+# Install Node.js and NPM Package Manager
+COPY --from=node:20-slim /usr/local /usr/local
+
+# Install PHP extensions
+COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
+RUN chmod uga+x /usr/local/bin/install-php-extensions && sync && install-php-extensions \
+    bcmath bz2 calendar exif \
+    gd intl ldap memcached \
+    mysqli opcache pdo_mysql \
+    pdo_pgsql pgsql redis oci8 \
+    soap xsl zip sockets pcov \
+    imap msgpack openswoole pcntl \
+    igbinary xdebug
+
+# Get latest Composer
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+
+# Cleanup
+RUN apt-get -y autoremove \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+
+# Copy PHP config file
+COPY docker/php/php.ini /usr/local/etc/php/conf.d/custom.ini
+
+# Set working directory
+WORKDIR /var/www
+
+COPY . .
+
+# Copy entrypoint
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+EXPOSE 9000
+VOLUME /var/www
+USER ${USER}
+
+ENTRYPOINT ["entrypoint.sh"]
+CMD ["php", "artisan", "octane:start", "--server=swoole", "--host=0.0.0.0", "--port=8000", "--watch"]
